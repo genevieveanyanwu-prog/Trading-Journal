@@ -16,13 +16,29 @@ const THEMES = {
   coral: ["#ffa07a", "#e8505b"]
 };
 const SB_URL = "https://tqspoetbndczgayqeply.supabase.co", SB_KEY = "sb_publishable_BB45sh1OxI2SLIZWeAabsA_ajbHb1gh";
+// Easy setup: copy the Widget Code in your journal (Settings), then tap this script in Scriptable once.
+async function widgetCode() {
+  const looksRight = c => typeof c === "string" && /^[A-Za-z0-9_-]{43}$/.test(c.trim());
+  if (looksRight(WIDGET_CODE)) return WIDGET_CODE.trim();
+  if (config.runsInApp) {
+    const clip = Pasteboard.paste();
+    if (looksRight(clip) && (!Keychain.contains("dt-widget-code") || Keychain.get("dt-widget-code") !== clip.trim())) {
+      Keychain.set("dt-widget-code", clip.trim());
+      const a = new Alert(); a.title = "Widget code saved ✓"; a.message = "Your streak will now show on the widget."; a.addAction("OK"); await a.present();
+    } else if (!Keychain.contains("dt-widget-code")) {
+      const a = new Alert(); a.title = "No widget code found"; a.message = "Open your journal, go to Settings → Widget Code, tap Copy Code, then tap this script again."; a.addAction("OK"); await a.present();
+    }
+  }
+  return Keychain.contains("dt-widget-code") ? Keychain.get("dt-widget-code") : null;
+}
 async function loadStreak() {
-  if (!WIDGET_CODE || WIDGET_CODE.length < 43) return { missing: true };
+  const CODE = await widgetCode();
+  if (!CODE) return { missing: true };
   try {
     const r = new Request(SB_URL + "/rest/v1/rpc/jr_get");
     r.method = "POST";
     r.headers = { "apikey": SB_KEY, "Content-Type": "application/json" };
-    r.body = JSON.stringify({ p_vault: WIDGET_CODE, p_key: "streak" });
+    r.body = JSON.stringify({ p_vault: CODE, p_key: "streak" });
     const body = await r.loadJSON();
     const s = typeof body === "string" ? JSON.parse(body) : null;
     if (s) Keychain.set("dt-streak", JSON.stringify(s));
