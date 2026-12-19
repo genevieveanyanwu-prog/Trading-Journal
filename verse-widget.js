@@ -1,6 +1,25 @@
 // The Disciplined Trader: daily verse widget for Scriptable (iPhone)
 // Shows the same Bible verse as your journal each day. Tap it to open your journal.
 const JOURNAL = "https://genevieveanyanwu-prog.github.io/Trading-Journal/";
+// Paste your Widget Code from the journal (Settings → Widget Code) between the quotes:
+const WIDGET_CODE = "PASTE_YOUR_CODE_HERE";
+const SB_URL = "https://tqspoetbndczgayqeply.supabase.co", SB_KEY = "sb_publishable_BB45sh1OxI2SLIZWeAabsA_ajbHb1gh";
+async function loadStreak() {
+  if (!WIDGET_CODE || WIDGET_CODE.length < 43) return null;
+  try {
+    const r = new Request(SB_URL + "/rest/v1/rpc/jr_get");
+    r.method = "POST";
+    r.headers = { "apikey": SB_KEY, "Content-Type": "application/json" };
+    r.body = JSON.stringify({ p_vault: WIDGET_CODE, p_key: "streak" });
+    const body = await r.loadJSON();
+    const s = typeof body === "string" ? JSON.parse(body) : null;
+    if (s) Keychain.set("dt-streak", JSON.stringify(s));
+    return s;
+  } catch (e) {
+    return Keychain.contains("dt-streak") ? JSON.parse(Keychain.get("dt-streak")) : null;
+  }
+}
+function isoMonday(d) { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7)); return x.getFullYear() + "-" + String(x.getMonth() + 1).padStart(2, "0") + "-" + String(x.getDate()).padStart(2, "0"); }
 const verses = [['Commit thy works unto the LORD, and thy thoughts shall be established.','Proverbs 16:3'],['Be still, and know that I am God.','Psalm 46:10'],['The thoughts of the diligent tend only to plenteousness; but of every one that is hasty only to want.','Proverbs 21:5'],['Let all things be done decently and in order.','1 Corinthians 14:40'],['I can do all things through Christ which strengtheneth me.','Philippians 4:13'],['For God hath not given us the spirit of fear; but of power, and of love, and of a sound mind.','2 Timothy 1:7'],['In all thy ways acknowledge him, and he shall direct thy paths.','Proverbs 3:6']];
 const now = new Date();
 const v = verses[Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000) % verses.length];
@@ -29,13 +48,22 @@ r.font = Font.mediumSystemFont(11);
 r.textColor = new Color("#ffffff", 0.85);
 w.addSpacer();
 
+const st = await loadStreak();
+if (st) {
+  const sameWeek = st.weekOf === isoMonday(now);
+  const dots = ["M","T","W","T","F"].map((d, i) => (sameWeek && st.week && st.week[i]) ? "●" : "○").join(" ");
+  const line = w.addText("🔥 " + st.n + "-day journal streak   " + dots);
+  line.font = Font.boldSystemFont(config.widgetFamily === "small" ? 11 : 13);
+  line.textColor = Color.white();
+  line.minimumScaleFactor = 0.7;
+  w.addSpacer(4);
+}
 const tap = w.addText("Tap to open your journal →");
 tap.font = Font.systemFont(10);
 tap.textColor = new Color("#ffffff", 0.8);
 
 // Refresh after midnight so the verse changes daily
-const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 5);
-w.refreshAfterDate = tomorrow;
+w.refreshAfterDate = new Date(Date.now() + 30 * 60 * 1000); // check again in 30 minutes
 
 if (config.runsInWidget) Script.setWidget(w);
 else if (config.runsInApp) await w.presentMedium();
