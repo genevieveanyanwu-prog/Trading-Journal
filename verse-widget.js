@@ -3,9 +3,18 @@
 const JOURNAL = "https://genevieveanyanwu-prog.github.io/Trading-Journal/";
 // Paste your Widget Code from the journal (Settings → Widget Code) between the quotes:
 const WIDGET_CODE = "PASTE_YOUR_CODE_HERE";
+// Colour: change the word in quotes to "green", "pink", "gold", "black" or "brown"
+const COLOUR = "green";
+const THEMES = {
+  green: ["#1fbf63", "#0d6b37"],
+  pink:  ["#ff7eb3", "#e0286f"],
+  gold:  ["#f7d774", "#c48a12"],
+  black: ["#2b2b2b", "#000000"],
+  brown: ["#c08a5b", "#6b3f22"]
+};
 const SB_URL = "https://tqspoetbndczgayqeply.supabase.co", SB_KEY = "sb_publishable_BB45sh1OxI2SLIZWeAabsA_ajbHb1gh";
 async function loadStreak() {
-  if (!WIDGET_CODE || WIDGET_CODE.length < 43) return null;
+  if (!WIDGET_CODE || WIDGET_CODE.length < 43) return { missing: true };
   try {
     const r = new Request(SB_URL + "/rest/v1/rpc/jr_get");
     r.method = "POST";
@@ -14,7 +23,7 @@ async function loadStreak() {
     const body = await r.loadJSON();
     const s = typeof body === "string" ? JSON.parse(body) : null;
     if (s) Keychain.set("dt-streak", JSON.stringify(s));
-    return s;
+    return s || { empty: true };
   } catch (e) {
     return Keychain.contains("dt-streak") ? JSON.parse(Keychain.get("dt-streak")) : null;
   }
@@ -26,7 +35,8 @@ const v = verses[Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getD
 
 const w = new ListWidget();
 const g = new LinearGradient();
-g.colors = [new Color("#ff8cc6"), new Color("#9b6bff")];
+const pair = THEMES[COLOUR] || THEMES.green;
+g.colors = [new Color(pair[0]), new Color(pair[1])];
 g.locations = [0, 1];
 w.backgroundGradient = g;
 w.setPadding(14, 16, 14, 16);
@@ -49,7 +59,13 @@ r.textColor = new Color("#ffffff", 0.85);
 w.addSpacer();
 
 const st = await loadStreak();
-if (st) {
+if (st && st.missing) {
+  const m = w.addText("Add your widget code to see your streak");
+  m.font = Font.mediumSystemFont(11); m.textColor = Color.white(); w.addSpacer(4);
+} else if (st && st.empty) {
+  const m = w.addText("Open your journal once to sync your streak");
+  m.font = Font.mediumSystemFont(11); m.textColor = Color.white(); w.addSpacer(4);
+} else if (st) {
   const sameWeek = st.weekOf === isoMonday(now);
   const dots = ["M","T","W","T","F"].map((d, i) => (sameWeek && st.week && st.week[i]) ? "●" : "○").join(" ");
   const line = w.addText("🔥 " + st.n + "-day journal streak   " + dots);
