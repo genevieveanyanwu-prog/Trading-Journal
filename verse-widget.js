@@ -3,14 +3,17 @@
 const JOURNAL = "https://genevieveanyanwu-prog.github.io/Trading-Journal/";
 // Paste your Widget Code from the journal (Settings → Widget Code) between the quotes:
 const WIDGET_CODE = "PASTE_YOUR_CODE_HERE";
-// Colour: change the word in quotes to "green", "pink", "gold", "black" or "brown"
-const COLOUR = "green";
+// Colour: "daily" changes the backdrop every day.
+// Or pick one to keep: "green", "pink", "gold", "black", "brown", "teal", "coral"
+const COLOUR = "daily";
 const THEMES = {
   green: ["#1fbf63", "#0d6b37"],
   pink:  ["#ff7eb3", "#e0286f"],
   gold:  ["#f7d774", "#c48a12"],
   black: ["#2b2b2b", "#000000"],
-  brown: ["#c08a5b", "#6b3f22"]
+  brown: ["#c08a5b", "#6b3f22"],
+  teal:  ["#2fd3c0", "#0b7a8c"],
+  coral: ["#ffa07a", "#e8505b"]
 };
 const SB_URL = "https://tqspoetbndczgayqeply.supabase.co", SB_KEY = "sb_publishable_BB45sh1OxI2SLIZWeAabsA_ajbHb1gh";
 async function loadStreak() {
@@ -35,7 +38,9 @@ const v = verses[Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getD
 
 const w = new ListWidget();
 const g = new LinearGradient();
-const pair = THEMES[COLOUR] || THEMES.green;
+const names = Object.keys(THEMES);
+const dayNo = Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000);
+const pair = COLOUR === "daily" ? THEMES[names[dayNo % names.length]] : (THEMES[COLOUR] || THEMES.green);
 g.colors = [new Color(pair[0]), new Color(pair[1])];
 g.locations = [0, 1];
 w.backgroundGradient = g;
