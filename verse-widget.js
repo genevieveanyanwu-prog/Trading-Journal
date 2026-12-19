@@ -39,12 +39,16 @@ async function loadStreak() {
     r.method = "POST";
     r.headers = { "apikey": SB_KEY, "Content-Type": "application/json" };
     r.body = JSON.stringify({ p_vault: CODE, p_key: "streak" });
-    const body = await r.loadJSON();
-    const s = typeof body === "string" ? JSON.parse(body) : null;
+    const raw = await r.loadString();
+    const status = r.response ? r.response.statusCode : 0;
+    if (status && status !== 200) return { error: "Server said " + status };
+    let body = raw ? JSON.parse(raw) : null;
+    const s = typeof body === "string" ? JSON.parse(body) : (body && typeof body === "object" && "n" in body ? body : null);
     if (s) Keychain.set("dt-streak", JSON.stringify(s));
     return s || { empty: true };
   } catch (e) {
-    return Keychain.contains("dt-streak") ? JSON.parse(Keychain.get("dt-streak")) : null;
+    if (Keychain.contains("dt-streak")) { try { return JSON.parse(Keychain.get("dt-streak")); } catch (_) {} }
+    return { error: String(e && e.message || e).slice(0, 60) };
   }
 }
 function isoMonday(d) { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7)); return x.getFullYear() + "-" + String(x.getMonth() + 1).padStart(2, "0") + "-" + String(x.getDate()).padStart(2, "0"); }
@@ -86,6 +90,9 @@ if (st && st.missing) {
 } else if (st && st.empty) {
   const m = w.addText("Open your journal once to sync your streak");
   m.font = Font.mediumSystemFont(11); m.textColor = Color.white(); w.addSpacer(4);
+} else if (st && st.error) {
+  const m = w.addText("Streak not loaded: " + st.error);
+  m.font = Font.mediumSystemFont(10); m.textColor = Color.white(); m.lineLimit = 2; w.addSpacer(4);
 } else if (st) {
   const sameWeek = st.weekOf === isoMonday(now);
   const dots = ["M","T","W","T","F"].map((d, i) => (sameWeek && st.week && st.week[i]) ? "●" : "○").join(" ");
@@ -100,8 +107,14 @@ tap.font = Font.systemFont(10);
 tap.textColor = new Color("#ffffff", 0.8);
 
 // Refresh after midnight so the verse changes daily
-w.refreshAfterDate = new Date(Date.now() + 30 * 60 * 1000); // check again in 30 minutes
+w.refreshAfterDate = new Date(Date.now() + 15 * 60 * 1000); // check again in 15 minutes
 
+if (config.runsInApp) {
+  const a = new Alert();
+  a.title = "Streak check";
+  a.message = !st ? "Nothing loaded." : st.missing ? "No widget code saved yet. Copy it in your journal (Settings → Widget Code), then tap this script again." : st.empty ? "Code saved, but no streak found yet. Open your journal once, then try again." : st.error ? "Could not load: " + st.error : "Streak loaded: " + st.n + " day(s). ✓";
+  a.addAction("OK"); await a.present();
+}
 if (config.runsInWidget) Script.setWidget(w);
 else if (config.runsInApp) await w.presentMedium();
 else Safari.open(JOURNAL);
